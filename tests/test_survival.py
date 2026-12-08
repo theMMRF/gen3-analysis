@@ -1028,8 +1028,7 @@ async def test_survival_compare_endpoint(app, client):
 async def test_survival_compare_keeps_curve_order_when_first_cohort_is_empty(
     app, client
 ):
-    # Every case in the first cohort is also in the second, so the first
-    # cohort's survival query returns nothing.
+    # The first cohort's survival query returns no data.
     no_survival_data = {
         "data": {
             "CaseCentric__aggregation": {"case_centric": {"_totalCount": 0}},
