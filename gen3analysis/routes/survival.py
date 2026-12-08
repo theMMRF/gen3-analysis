@@ -448,12 +448,21 @@ def calculate_survival_statistics(non_empty_curves: List[Dict]) -> Dict:
     return statistics
 
 
+def empty_curve() -> Dict:
+    """A placeholder for a filter with no survival data, so the other curves keep their positions."""
+    donors = []
+    return {"meta": {"id": id(donors)}, "donors": donors, "durations": [], "events": []}
+
+
 def format_survival_measure_response(curves: List[Dict]) -> Dict:
+    non_empty_curves = [curve for curve in curves if curve["donors"]]
+    if not non_empty_curves:
+        curves = []
     return {
         "results": [
             {"meta": curve["meta"], "donors": curve["donors"]} for curve in curves
         ],
-        "overallStats": calculate_survival_statistics(curves),
+        "overallStats": calculate_survival_statistics(non_empty_curves),
     }
 
 
@@ -507,6 +516,22 @@ async def plot(
     gen3_graphql_client: GuppyGQLClient = Depends(get_guppy_client),
     auth: Auth = Depends(Auth),
 ) -> Dict:
+    return await build_survival_response(
+        body, access_token, gen3_graphql_client, keep_empty_curves=False
+    )
+
+
+async def build_survival_response(
+    body: PlotRequest,
+    access_token: Optional[str],
+    gen3_graphql_client: GuppyGQLClient,
+    keep_empty_curves: bool,
+) -> Dict:
+    """
+    Build one survival curve per filter. With keep_empty_curves, a filter with
+    no survival data gets an empty curve instead of being dropped, so results[i]
+    always belongs to filters[i].
+    """
     filters = body.filters
     survival_type = body.survivalType
 
@@ -523,13 +548,14 @@ async def plot(
                 access_token=access_token,
                 survival_type=survival_type,
             )
-            if not curves:
-                continue
+            curves = curves or {}
 
             if includes_overall_survival(survival_type):
                 overall_survival_curve = curves.get("overall_survival")
                 if overall_survival_curve:
                     overall_survival_curves.append(overall_survival_curve)
+                elif keep_empty_curves:
+                    overall_survival_curves.append(empty_curve())
 
             if includes_progression_free_survival(survival_type):
                 progression_free_survival_curve = curves.get(
@@ -539,6 +565,8 @@ async def plot(
                     progression_free_survival_curves.append(
                         progression_free_survival_curve
                     )
+                elif keep_empty_curves:
+                    progression_free_survival_curves.append(empty_curve())
 
         if survival_type == SurvivalType.PFS:
             return format_survival_measure_response(progression_free_survival_curves)
@@ -665,30 +693,33 @@ async def compare(
     if mode == "compare":
         filter_0 = {"in": {field: ids_0}}
         filter_1 = {"in": {field: ids_1}}
-        return await plot(
+        return await build_survival_response(
             PlotRequest(filters=[filter_0, filter_1], survivalType=survival_type),
             access_token,
             gen3_graphql_client,
+            keep_empty_curves=True,
         )
 
     if mode == "s0_minus_s1":
         diff = list(set0 - set1)
         filter_0 = {"in": {field: diff}}
         filter_1 = {"in": {field: ids_1}}
-        return await plot(
+        return await build_survival_response(
             PlotRequest(filters=[filter_0, filter_1], survivalType=survival_type),
             access_token,
             gen3_graphql_client,
+            keep_empty_curves=True,
         )
 
     if mode == "s1_minus_s0":
         diff = list(set1 - set0)
         filter_0 = {"in": {field: ids_0}}
         filter_1 = {"in": {field: diff}}
-        return await plot(
+        return await build_survival_response(
             PlotRequest(filters=[filter_0, filter_1], survivalType=survival_type),
             access_token,
             gen3_graphql_client,
+            keep_empty_curves=True,
         )
 
     intersection = set0 & set1
@@ -702,10 +733,11 @@ async def compare(
     filter_0 = {"in": {field: item_id_0_minus_intersection}}
     filter_1 = {"in": {field: item_id_1_minus_intersection}}
 
-    return await plot(
+    return await build_survival_response(
         PlotRequest(filters=[filter_0, filter_1], survivalType=survival_type),
         access_token,
         gen3_graphql_client,
+        keep_empty_curves=True,
     )
 
 
