@@ -12,6 +12,9 @@ RUN chown -R gen3:gen3 /${appname}
 # Builder stage
 FROM base AS builder
 
+# The base image's /venv is root-owned; poetry installs into it as gen3.
+USER root
+RUN chown -R gen3:gen3 /venv
 USER gen3
 
 # copy ONLY poetry artifact, install the dependencies but not the app;
@@ -28,6 +31,7 @@ RUN poetry install --without dev --no-interaction
 FROM base
 
 COPY --from=builder /${appname} /${appname}
+COPY --from=builder /venv /venv
 
 USER root
 
