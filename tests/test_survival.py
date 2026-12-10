@@ -1022,3 +1022,38 @@ async def test_survival_compare_endpoint(app, client):
         result_json["results"][1]["donors"] == compare_response["results"][1]["donors"]
     )
     assert result_json["overallStats"] == compare_response["overallStats"]
+
+
+@pytest.mark.asyncio
+async def test_survival_compare_keeps_curve_order_when_first_cohort_is_empty(
+    app, client
+):
+    # The first cohort's survival query returns no data.
+    no_survival_data = {
+        "data": {
+            "CaseCentric__aggregation": {"case_centric": {"_totalCount": 0}},
+            "CaseCentric_case_centric": [],
+        }
+    }
+    mock_guppy_data(app, [cohort_a, cohort_b, no_survival_data, result_cohort_b])
+
+    res = await client.post(
+        "/survival/compare",
+        json={
+            "filters": [
+                {"nested": {"path": "demographic", "in": {"gender": ["male"]}}},
+                {"nested": {"path": "demographic", "in": {"race": ["white"]}}},
+            ],
+            "doc_type": "case",
+            "field": "case_id",
+        },
+        headers={"Authorization": f"bearer {TEST_ACCESS_TOKEN}"},
+    )
+    assert res.status_code == 200
+    result_json = res.json()
+    assert len(result_json["results"]) == 2
+    assert result_json["results"][0]["donors"] == []
+    assert (
+        result_json["results"][1]["donors"] == compare_response["results"][1]["donors"]
+    )
+    assert result_json["overallStats"] == {}
