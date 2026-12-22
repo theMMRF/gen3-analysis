@@ -653,16 +653,16 @@ components:
           default: 10000
           title: Limit
           type: integer
-        symbol:
-          description: symbol to compare
-          title: Symbol
-          type: string
         survivalType:
           $ref: '#/components/schemas/SurvivalType'
           default: overall
           description: Survival measurement to return. Defaults to 'overall' for backward
             compatibility. Use 'pfs' for progression-free survival or 'both' to return
             both measurements.
+        symbol:
+          description: symbol to compare
+          title: Symbol
+          type: string
         type:
           anyOf:
           - type: string
@@ -1103,6 +1103,11 @@ components:
       type: object
     ValidationError:
       properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
         loc:
           items:
             anyOf:
@@ -1180,7 +1185,7 @@ components:
       type: http
 info:
   title: Gen3 Analysis Service
-  version: 1.0.3
+  version: 1.1.0
 openapi: 3.1.0
 paths:
   /:
@@ -2342,8 +2347,7 @@ paths:
       description: Retrieves survival curve data for the given cohort filters. By
         default, the endpoint returns only overall survival to preserve the original
         response shape. Set survivalType to 'pfs' for progression-free survival or
-        'both' to return both measurements. Single-measure responses use top-level
-        results and overallStats.
+        'both' to return both measurements.
       operationId: plot_survival__post
       parameters:
       - in: cookie

@@ -25,7 +25,7 @@ A context variable carries the approved token through the entire request, includ
 
 The coordinated rollout is dev-only. Before merging or deploying backend or GitOps changes, prepare the companion MMRF Guppy collection policy, ProteinPaint service/proxy changes, its metadata-only OAuth client credentials and compatible images. Coordinate the shared-dev cutover with St. Jude. Deploying this image before those dependencies are ready will correctly deny unauthenticated server-to-server calls. See `mmrf_gen3/docs/dev-metadata-auth.md` for the coordinated rollout.
 
-Run the tests with the repository's Python 3.9 environment:
+Run the tests with the repository's Python 3.13 environment:
 
 ```sh
 ES_ENABLED=false poetry run pytest tests/security tests/test_terms.py tests/test_timeout_config.py tests/query_builders tests/test_survival.py tests/test_compare.py
